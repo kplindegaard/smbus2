@@ -191,6 +191,14 @@ class i2c_msg(Structure):
         return s
 
     @staticmethod
+    def _check_fits(name, value):
+        # addr and len are c_uint16 fields, and ctypes silently wraps
+        # values that do not fit instead of raising.
+        if not 0 <= value <= 0xFFFF:
+            raise ValueError(
+                "%s must be between 0 and 65535, got %r" % (name, value))
+
+    @staticmethod
     def read(address, length):
         """
         Prepares an i2c read transaction.
@@ -202,6 +210,8 @@ class i2c_msg(Structure):
         :return: New :py:class:`i2c_msg` instance for read operation.
         :rtype: :py:class:`i2c_msg`
         """
+        i2c_msg._check_fits("address", address)
+        i2c_msg._check_fits("length", length)
         arr = create_string_buffer(length)
         return i2c_msg(
             addr=address, flags=I2C_M_RD, len=length,
@@ -227,6 +237,8 @@ class i2c_msg(Structure):
         else:
             if type(buf) is not str:
                 buf = ''.join([chr(x) for x in buf])
+        i2c_msg._check_fits("address", address)
+        i2c_msg._check_fits("length", len(buf))
         arr = create_string_buffer(buf, len(buf))
         return i2c_msg(
             addr=address, flags=0, len=len(arr),
