@@ -181,6 +181,22 @@ class TestSMBus(SMBusTestCase):
 
         bus.close()
 
+    def test_read_block_data_oversized_length_is_clamped(self):
+        # A device/driver reporting a block length above the SMBus
+        # maximum must not leak bytes past that maximum.
+        def oversized_ioctl(fd, command, msg):
+            if command == I2C_SMBUS and msg.size == I2C_SMBUS_BLOCK_DATA:
+                msg.data.contents.block[0] = 255
+                for k in range(1, 34):
+                    msg.data.contents.block[k] = k
+                return
+            return mock_ioctl(fd, command, msg)
+
+        with SMBus(1) as bus:
+            with mock.patch('smbus2.smbus2.ioctl', oversized_ioctl):
+                result = bus.read_block_data(80, 0)
+        self.assertEqual(result, list(range(1, I2C_SMBUS_BLOCK_MAX + 1)))
+
     def test_quick(self):
         bus = SMBus(1)
         self.assertRaises(IOError, bus.write_quick, 80)
