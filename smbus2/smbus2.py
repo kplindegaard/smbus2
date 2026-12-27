@@ -191,12 +191,14 @@ class i2c_msg(Structure):
         return s
 
     @staticmethod
-    def _check_fits(name, value):
-        # addr and len are c_uint16 fields, and ctypes silently wraps
-        # values that do not fit instead of raising.
-        if not 0 <= value <= 0xFFFF:
+    def _validate(address, length):
+        # ctypes silently wraps oversized values, so check before assigning.
+        if not 0 <= address <= 0x3FF:  # 10-bit maximum
             raise ValueError(
-                "%s must be between 0 and 65535, got %r" % (name, value))
+                "address must be between 0 and 0x3FF, got %#x" % address)
+        if not 0 <= length <= 0xFFFF:  # size of the 16-bit len field
+            raise ValueError(
+                "length must be between 0 and 65535, got %d" % length)
 
     @staticmethod
     def read(address, length):
@@ -210,8 +212,7 @@ class i2c_msg(Structure):
         :return: New :py:class:`i2c_msg` instance for read operation.
         :rtype: :py:class:`i2c_msg`
         """
-        i2c_msg._check_fits("address", address)
-        i2c_msg._check_fits("length", length)
+        i2c_msg._validate(address, length)
         arr = create_string_buffer(length)
         return i2c_msg(
             addr=address, flags=I2C_M_RD, len=length,
@@ -237,8 +238,7 @@ class i2c_msg(Structure):
         else:
             if type(buf) is not str:
                 buf = ''.join([chr(x) for x in buf])
-        i2c_msg._check_fits("address", address)
-        i2c_msg._check_fits("length", len(buf))
+        i2c_msg._validate(address, len(buf))
         arr = create_string_buffer(buf, len(buf))
         return i2c_msg(
             addr=address, flags=0, len=len(arr),
