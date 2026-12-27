@@ -106,6 +106,7 @@ pip install --upgrade smbus2
 **Resolution:**
 
 - Try `force=True` on the call if a kernel driver is already bound to the device
-  address (use with caution — bypasses driver safety).
+  address (use with caution — bypasses driver safety); see
+  {ref}`forcing-access-to-a-busy-address`.
 - Reduce the I2C clock speed so the device has more time per bit.
 - For high-throughput scenarios consider batching reads with `i2c_rdwr`.

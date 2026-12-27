@@ -55,6 +55,21 @@ bus.open(1)        # re-open
 bus.close()
 ```
 
+(forcing-access-to-a-busy-address)=
+### Forcing Access to a Busy Address
+
+If a kernel driver is already bound to a device address, pass `force=True` to access it
+anyway (use with caution — bypasses driver safety). Set it as the default for all
+operations in the constructor, or per call; a per-call value overrides the default:
+
+```python
+with SMBus(1, force=True) as bus:
+    value = bus.read_byte_data(0x50, 0x00)
+
+with SMBus(1) as bus:
+    value = bus.read_byte_data(0x50, 0x00, force=True)
+```
+
 ## SMBus Read Operations
 
 ### `read_byte(addr)` — Read a byte without a register address
@@ -119,7 +134,8 @@ with SMBus(1) as bus:
 ```
 
 :::{note}
-Maximum `length` is 32, as imposed by the Linux SMBus implementation.
+Maximum `length` is 32, as imposed by the Linux SMBus implementation; larger values
+raise `ValueError`.
 For larger transfers use {ref}`combined-transactions-with-i2c-rdwr`.
 :::
 
@@ -162,6 +178,8 @@ with SMBus(1) as bus:
 ```
 
 :::{note}
+`write_i2c_block_data`, `write_block_data` and `block_process_call` accept at most
+32 bytes of `data`; longer data raises `ValueError`.
 Writing large blocks can be unreliable on some hardware. If you observe errors, split
 the transfer into smaller chunks and add a short `time.sleep()` between them.
 :::
@@ -238,7 +256,7 @@ for byte_val in msg:
 
 # Option 3: access via buf
 for k in range(msg.len):
-    print(msg.buf[k])
+    print(ord(msg.buf[k]))
 ```
 
 ## PEC — Packet Error Checking

@@ -12,9 +12,12 @@ See [#73](https://github.com/kplindegaard/smbus2/issues/73) and
 ## Can I read or write more than 32 bytes at once?
 
 Not with the standard SMBus block commands (`read_i2c_block_data`,
-`write_i2c_block_data`), which are capped at 32 bytes by the Linux SMBus implementation.
-Use `i2c_rdwr` with `i2c_msg` objects for larger transfers — there is no fixed limit at
-the smbus2 level for `i2c_rdwr`.
+`write_i2c_block_data`, `read_block_data`, `write_block_data`, `block_process_call`),
+which are capped at 32 bytes by the Linux SMBus implementation (smbus2 raises
+`ValueError` if you pass more). Use `i2c_rdwr` with `i2c_msg` objects for larger
+transfers. smbus2 adds no limit of its own, but each message holds at most 65535 bytes,
+the Linux kernel accepts at most 42 messages per call, and some adapters impose lower
+limits.
 See [#35](https://github.com/kplindegaard/smbus2/issues/35),
 [#67](https://github.com/kplindegaard/smbus2/issues/67),
 [#99](https://github.com/kplindegaard/smbus2/issues/99), and
