@@ -546,7 +546,9 @@ class SMBus(object):
             read_write=I2C_SMBUS_READ, command=register, size=I2C_SMBUS_BLOCK_DATA
         )
         ioctl(self.fd, I2C_SMBUS, msg)
-        length = msg.data.contents.block[0]
+        # A faulty device/driver can report a length above the SMBus
+        # block maximum; never return bytes past that maximum.
+        length = min(msg.data.contents.block[0], I2C_SMBUS_BLOCK_MAX)
         return msg.data.contents.block[1:length + 1]
 
     def write_block_data(self, i2c_addr, register, data, force=None):
@@ -600,7 +602,9 @@ class SMBus(object):
         msg.data.contents.block[0] = length
         msg.data.contents.block[1:length + 1] = data
         ioctl(self.fd, I2C_SMBUS, msg)
-        length = msg.data.contents.block[0]
+        # A faulty device/driver can report a length above the SMBus
+        # block maximum; never return bytes past that maximum.
+        length = min(msg.data.contents.block[0], I2C_SMBUS_BLOCK_MAX)
         return msg.data.contents.block[1:length + 1]
 
     def read_i2c_block_data(self, i2c_addr, register, length, force=None):
