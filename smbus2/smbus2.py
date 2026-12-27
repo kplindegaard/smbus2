@@ -312,24 +312,17 @@ class SMBus(object):
         else:
             raise TypeError("Unexpected type(bus)={}".format(type(bus)))
 
-        new_fd = os.open(filepath, os.O_RDWR)
-        old_fd = self.fd
-        self.fd = new_fd
+        # Close any previous bus first; close() also resets the cached
+        # slave address, force flag and PEC setting, which belong to the
+        # previous file descriptor.
+        self.close()
+        self.fd = os.open(filepath, os.O_RDWR)
         try:
             self.funcs = self._get_funcs()
         except Exception:
-            os.close(new_fd)
-            self.fd = old_fd
+            os.close(self.fd)
+            self.fd = None
             raise
-        if old_fd is not None:
-            os.close(old_fd)
-        # The slave address, force flag and PEC setting belong to the
-        # previous file descriptor. Reset them so that the next transfer
-        # issues I2C_SLAVE (and PEC is off) on the new bus instead of
-        # reusing the cached state from the old one.
-        self.address = None
-        self._force_last = None
-        self._pec = 0
 
     def close(self):
         """
