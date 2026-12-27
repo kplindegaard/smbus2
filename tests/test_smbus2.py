@@ -187,7 +187,7 @@ class TestSMBus(SMBusTestCase):
         def oversized_ioctl(fd, command, msg):
             if command == I2C_SMBUS and msg.size == I2C_SMBUS_BLOCK_DATA:
                 msg.data.contents.block[0] = 255
-                for k in range(1, 34):
+                for k in range(1, I2C_SMBUS_BLOCK_MAX + 2):
                     msg.data.contents.block[k] = k
                 return
             return mock_ioctl(fd, command, msg)
