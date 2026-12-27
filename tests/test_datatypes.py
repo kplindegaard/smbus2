@@ -98,3 +98,18 @@ class TestDataTypes(unittest.TestCase):
         # Loop over with index and value
         for i, value in enumerate(msg):
             self.assertEqual(i + 10, value)
+
+    def test_i2c_msg_rejects_values_that_do_not_fit(self):
+        # Addresses are at most 10-bit and len is a c_uint16 field;
+        # larger values used to wrap silently (0x10000 became address 0).
+        i2c_msg.read(0x3FF, 1)
+        with self.assertRaises(ValueError):
+            i2c_msg.read(0x400, 1)
+        with self.assertRaises(ValueError):
+            i2c_msg.read(-1, 1)
+        with self.assertRaises(ValueError):
+            i2c_msg.write(0x400, b"\x01")
+        with self.assertRaises(ValueError):
+            i2c_msg.read(0x10, 0x10000)
+        with self.assertRaises(ValueError):
+            i2c_msg.write(0x10, b"\x00" * 0x10000)
