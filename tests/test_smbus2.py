@@ -152,6 +152,40 @@ class TestSMBus(SMBusTestCase):
             bus.close()
             self.assertIsNone(bus.fd)
 
+    def test_reopen_resets_address_and_closes_old_fd(self):
+        # Reopening a bus must close the previous file descriptor and
+        # forget the cached slave address, otherwise the next transfer
+        # to the same address skips the I2C_SLAVE ioctl on the new bus.
+        import smbus2.smbus2 as smbus2_module
+
+        fds = iter([10, 11])
+        closed = []
+        ioctls = []
+
+        def fake_ioctl(fd, command, msg=None):
+            ioctls.append((fd, command))
+            if command == I2C_FUNCS:
+                msg.value = 0xeff0001
+            elif command == I2C_SMBUS:
+                msg.data.contents.byte = 0x42
+
+        with mock.patch.object(
+            smbus2_module.os, 'open', lambda path, flags: next(fds)
+        ), mock.patch.object(
+            smbus2_module.os, 'close', lambda fd: closed.append(fd)
+        ), mock.patch.object(smbus2_module, 'ioctl', fake_ioctl):
+            bus = SMBus(1)
+            self.assertEqual(bus.read_byte_data(80, 0), 0x42)
+            bus.open(2)
+            self.assertEqual(closed, [10])
+            self.assertEqual(bus.fd, 11)
+            ioctls.clear()
+            self.assertEqual(bus.read_byte_data(80, 0), 0x42)
+            # I2C_SLAVE (0x0703) must be issued again on the new fd.
+            self.assertIn((11, 0x0703), ioctls)
+            bus.close()
+            self.assertEqual(closed, [10, 11])
+
     def test_read(self):
         res = []
         res2 = []

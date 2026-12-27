@@ -312,14 +312,23 @@ class SMBus(object):
         else:
             raise TypeError("Unexpected type(bus)={}".format(type(bus)))
 
+        # Close any previous bus first; close() also resets the cached
+        # slave address, force flag and PEC setting, which belong to the
+        # previous file descriptor.
+        self.close()
         self.fd = os.open(filepath, os.O_RDWR)
-        self.funcs = self._get_funcs()
+        try:
+            self.funcs = self._get_funcs()
+        except Exception:
+            os.close(self.fd)
+            self.fd = None
+            raise
 
     def close(self):
         """
         Close the i2c connection.
         """
-        if self.fd:
+        if self.fd is not None:
             os.close(self.fd)
             self.fd = None
             self._pec = 0
