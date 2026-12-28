@@ -180,7 +180,7 @@ for value in msg:
 
 # 3: Through i2c_msg properties
 for k in range(msg.len):
-    print(msg.buf[k])
+    print(ord(msg.buf[k]))
 ```
 
 # Installation instructions

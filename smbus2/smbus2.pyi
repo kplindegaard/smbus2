@@ -2,7 +2,7 @@ from enum import IntFlag
 from typing import Iterator, Optional, Sequence, List, Type, SupportsBytes, Iterable
 from typing import Union as _UnionT
 from types import TracebackType
-from ctypes import c_uint32, c_uint8, c_uint16, c_ulong, pointer, Structure, Array, Union
+from ctypes import c_uint32, c_uint8, c_uint16, c_ulong, _Pointer, Structure, Array, Union
 
 I2C_SLAVE: int
 I2C_SLAVE_FORCE: int
@@ -51,14 +51,16 @@ class I2cFunc(IntFlag):
     SMBUS_EMUL = ...
 
 I2C_M_RD: int
-LP_c_uint8: Type[pointer[c_uint8]]
-LP_c_uint16: Type[pointer[c_uint16]]
-LP_c_uint32: Type[pointer[c_uint32]]
+LP_c_uint8: Type[_Pointer[c_uint8]]
+LP_c_uint16: Type[_Pointer[c_uint16]]
+LP_c_uint32: Type[_Pointer[c_uint32]]
 
-class i2c_smbus_data(Array): ...
+class i2c_smbus_data(Array[c_uint8]):
+    _length_: int
+    _type_: Type[c_uint8]
 class union_i2c_smbus_data(Union): ...
 
-union_pointer_type: pointer[union_i2c_smbus_data]
+union_pointer_type: Type[_Pointer[union_i2c_smbus_data]]
 
 class i2c_smbus_ioctl_data(Structure):
     @staticmethod
@@ -69,7 +71,7 @@ class i2c_smbus_ioctl_data(Structure):
 class i2c_msg(Structure):
     def __iter__(self) -> Iterator[int]: ...
     def __len__(self) -> int: ...
-    def __bytes__(self) -> str: ...
+    def __bytes__(self) -> bytes: ...
     @staticmethod
     def read(address: int, length: int) -> "i2c_msg": ...
     @staticmethod
@@ -77,7 +79,7 @@ class i2c_msg(Structure):
 
 class i2c_rdwr_ioctl_data(Structure):
     @staticmethod
-    def create(*i2c_msg_instances: Sequence[i2c_msg]) -> "i2c_rdwr_ioctl_data": ...
+    def create(*i2c_msg_instances: i2c_msg) -> "i2c_rdwr_ioctl_data": ...
 
 class SMBus:
     fd: Optional[int] = ...
@@ -117,7 +119,7 @@ class SMBus:
     ) -> None: ...
     def process_call(
         self, i2c_addr: int, register: int, value: int, force: Optional[bool] = ...
-    ): ...
+    ) -> int: ...
     def read_block_data(
         self, i2c_addr: int, register: int, force: Optional[bool] = ...
     ) -> List[int]: ...

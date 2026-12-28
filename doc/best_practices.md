@@ -116,8 +116,8 @@ with SMBus(1) as bus:
 
 ## Handle `OSError` Gracefully
 
-All smbus2 operations raise `OSError` when the kernel reports an I2C error. The `errno`
-attribute identifies the specific cause:
+smbus2 operations raise `OSError` (`IOError` on Python 2.7) when the kernel reports an
+I2C error. The `errno` attribute identifies the specific cause:
 
 | `errno` | Meaning |
 |---------|---------|
@@ -139,3 +139,7 @@ with SMBus(1) as bus:
             print(f"I2C error: {exc}")
         raise
 ```
+
+Invalid arguments, such as more than 32 bytes of block data, raise `ValueError` or
+`TypeError` instead. These indicate a bug in the calling code and should be fixed rather
+than caught.

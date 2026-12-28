@@ -60,7 +60,7 @@ class I2cFunc(IntFlag):
     """
     These flags identify the operations supported by an I2C/SMBus device.
 
-    You can test these flags on your `smbus.funcs`
+    You can test these flags on :py:attr:`SMBus.funcs`.
 
     On newer python versions, I2cFunc is an IntFlag enum, but it
     falls back to class with a bunch of int constants on older releases.
@@ -118,6 +118,9 @@ class i2c_smbus_data(Array):
 
 
 class union_i2c_smbus_data(Union):
+    """
+    The i2c_smbus_data union as defined in ``i2c.h``.
+    """
     _fields_ = [
         ("byte", c_uint8),
         ("word", c_uint16),
@@ -141,6 +144,19 @@ class i2c_smbus_ioctl_data(Structure):
 
     @staticmethod
     def create(read_write=I2C_SMBUS_READ, command=0, size=I2C_SMBUS_BYTE_DATA):
+        """
+        Factory method for creating an i2c_smbus_ioctl_data struct with a
+        newly allocated, zero-initialised data union.
+
+        :param read_write: ``I2C_SMBUS_READ`` or ``I2C_SMBUS_WRITE``.
+        :type read_write: int
+        :param command: SMBus command byte (typically the register).
+        :type command: int
+        :param size: SMBus transaction size identifier, e.g. ``I2C_SMBUS_BYTE_DATA``.
+        :type size: int
+        :return: New :py:class:`i2c_smbus_ioctl_data` instance.
+        :rtype: :py:class:`i2c_smbus_ioctl_data`
+        """
         u = union_i2c_smbus_data()
         return i2c_smbus_ioctl_data(
             read_write=read_write, command=command, size=size,
@@ -176,15 +192,27 @@ class i2c_msg(Structure):
             idx += 1
 
     def __len__(self):
+        """
+        :return: Number of bytes in the message buffer.
+        :rtype: int
+        """
         return self.len
 
     def __bytes__(self):
+        """
+        :return: Contents of the message buffer.
+        :rtype: bytes
+        """
         return string_at(self.buf, self.len)
 
     def __repr__(self):
         return 'i2c_msg(%d,%d,%r)' % (self.addr, self.flags, self.__bytes__())
 
     def __str__(self):
+        """
+        :return: Message buffer decoded as text, with non-decodable bytes dropped.
+        :rtype: str
+        """
         s = self.__bytes__()
         # Throw away non-decodable bytes
         s = s.decode(errors="ignore")
@@ -250,6 +278,8 @@ class i2c_rdwr_ioctl_data(Structure):
         be called with ``ioctl(fd, I2C_RDWR, data)``.
 
         :param i2c_msg_instances: Up to 42 i2c_msg instances
+        :type i2c_msg_instances: i2c_msg
+        :return: New :py:class:`i2c_rdwr_ioctl_data` instance.
         :rtype: :py:class:`i2c_rdwr_ioctl_data`
         """
         n_msg = len(i2c_msg_instances)
@@ -273,10 +303,11 @@ class SMBus(object):
         Initialize and (optionally) open an i2c bus connection.
 
         :param bus: i2c bus number (e.g. 0 or 1)
-            or an absolute file path (e.g. `/dev/i2c-42`).
-            If not given, a subsequent  call to ``open()`` is required.
+            or an absolute file path (e.g. ``/dev/i2c-42``).
+            If not given, a subsequent call to ``open()`` is required.
         :type bus: int or str
-        :param force: Use slave address even when driver is already using it.
+        :param force: Default for the ``force`` argument of the IO methods: use slave
+            address even when driver is already using it.
         :type force: bool
         """
         self.fd = None
@@ -301,9 +332,9 @@ class SMBus(object):
         Open a given i2c bus.
 
         :param bus: i2c bus number (e.g. 0 or 1)
-            or an absolute file path (e.g. '/dev/i2c-42').
+            or an absolute file path (e.g. ``/dev/i2c-42``).
         :type bus: int or str
-        :raise TypeError: if type(bus) is not in (int, str)
+        :raises TypeError: if type(bus) is not in (int, str)
         """
         if isinstance(bus, int):
             filepath = "/dev/i2c-{}".format(bus)
@@ -333,8 +364,9 @@ class SMBus(object):
         """
         Enable/Disable PEC (Packet Error Checking) - SMBus 1.1 and later
 
-        :param enable:
+        :param enable: True to enable PEC, False to disable it.
         :type enable: bool
+        :raises IOError: if the adapter does not support ``I2cFunc.SMBUS_PEC``
         """
         if not (self.funcs & I2cFunc.SMBUS_PEC):
             raise IOError('SMBUS_PEC is not a feature')
@@ -348,10 +380,11 @@ class SMBus(object):
         """
         Set i2c slave address to use for subsequent calls.
 
-        :param address:
+        :param address: i2c slave address
         :type address: int
         :param force: Use slave address even when driver is already using it.
-        :type force: bool
+            If None, ``self.force`` (set by the constructor) is used.
+        :type force: bool or None
         """
         force = force if force is not None else self.force
         if self.address != address or self._force_last != force:
@@ -379,10 +412,12 @@ class SMBus(object):
     def write_quick(self, i2c_addr, force=None):
         """
         Perform quick transaction. Throws IOError if unsuccessful.
+
         :param i2c_addr: i2c address
         :type i2c_addr: int
         :param force: Use slave address even when driver is already using it.
-        :type force: bool
+            If None, ``self.force`` (set by the constructor) is used.
+        :type force: bool or None
         """
         self._set_address(i2c_addr, force=force)
         msg = i2c_smbus_ioctl_data.create(
@@ -397,7 +432,8 @@ class SMBus(object):
         :param i2c_addr: i2c address
         :type i2c_addr: int
         :param force: Use slave address even when driver is already using it.
-        :type force: bool
+            If None, ``self.force`` (set by the constructor) is used.
+        :type force: bool or None
         :return: Read byte value
         """
         self._set_address(i2c_addr, force=force)
@@ -416,7 +452,8 @@ class SMBus(object):
         :param value: value to write
         :type value: int
         :param force: Use slave address even when driver is already using it.
-        :type force: bool
+            If None, ``self.force`` (set by the constructor) is used.
+        :type force: bool or None
         """
         self._set_address(i2c_addr, force=force)
         msg = i2c_smbus_ioctl_data.create(
@@ -433,7 +470,8 @@ class SMBus(object):
         :param register: Register to read
         :type register: int
         :param force: Use slave address even when driver is already using it.
-        :type force: bool
+            If None, ``self.force`` (set by the constructor) is used.
+        :type force: bool or None
         :return: Read byte value
         :rtype: int
         """
@@ -455,7 +493,8 @@ class SMBus(object):
         :param value: Byte value to transmit
         :type value: int
         :param force: Use slave address even when driver is already using it.
-        :type force: bool
+            If None, ``self.force`` (set by the constructor) is used.
+        :type force: bool or None
         :rtype: None
         """
         self._set_address(i2c_addr, force=force)
@@ -474,7 +513,8 @@ class SMBus(object):
         :param register: Register to read
         :type register: int
         :param force: Use slave address even when driver is already using it.
-        :type force: bool
+            If None, ``self.force`` (set by the constructor) is used.
+        :type force: bool or None
         :return: 2-byte word
         :rtype: int
         """
@@ -496,7 +536,8 @@ class SMBus(object):
         :param value: Word value to transmit
         :type value: int
         :param force: Use slave address even when driver is already using it.
-        :type force: bool
+            If None, ``self.force`` (set by the constructor) is used.
+        :type force: bool or None
         :rtype: None
         """
         self._set_address(i2c_addr, force=force)
@@ -508,7 +549,7 @@ class SMBus(object):
 
     def process_call(self, i2c_addr, register, value, force=None):
         """
-        Executes a SMBus Process Call, sending a 16-bit value and receiving a 16-bit response
+        Executes a SMBus Process Call, sending a 16-bit value and receiving a 16-bit response.
 
         :param i2c_addr: i2c address
         :type i2c_addr: int
@@ -517,7 +558,9 @@ class SMBus(object):
         :param value: Word value to transmit
         :type value: int
         :param force: Use slave address even when driver is already using it.
-        :type force: bool
+            If None, ``self.force`` (set by the constructor) is used.
+        :type force: bool or None
+        :return: 16-bit response word
         :rtype: int
         """
         self._set_address(i2c_addr, force=force)
@@ -537,7 +580,8 @@ class SMBus(object):
         :param register: Start register
         :type register: int
         :param force: Use slave address even when driver is already using it.
-        :type force: bool
+            If None, ``self.force`` (set by the constructor) is used.
+        :type force: bool or None
         :return: List of bytes
         :rtype: list
         """
@@ -559,11 +603,13 @@ class SMBus(object):
         :type i2c_addr: int
         :param register: Start register
         :type register: int
-        :param data: List of bytes
+        :param data: List of bytes (at most 32)
         :type data: list
         :param force: Use slave address even when driver is already using it.
-        :type force: bool
+            If None, ``self.force`` (set by the constructor) is used.
+        :type force: bool or None
         :rtype: None
+        :raises ValueError: if ``data`` is longer than ``I2C_SMBUS_BLOCK_MAX`` (32) bytes
         """
         length = len(data)
         if length > I2C_SMBUS_BLOCK_MAX:
@@ -579,18 +625,20 @@ class SMBus(object):
     def block_process_call(self, i2c_addr, register, data, force=None):
         """
         Executes a SMBus Block Process Call, sending a variable-size data
-        block and receiving another variable-size response
+        block and receiving another variable-size response.
 
         :param i2c_addr: i2c address
         :type i2c_addr: int
         :param register: Register to read/write to
         :type register: int
-        :param data: List of bytes
+        :param data: List of bytes (at most 32)
         :type data: list
         :param force: Use slave address even when driver is already using it.
-        :type force: bool
+            If None, ``self.force`` (set by the constructor) is used.
+        :type force: bool or None
         :return: List of bytes
         :rtype: list
+        :raises ValueError: if ``data`` is longer than ``I2C_SMBUS_BLOCK_MAX`` (32) bytes
         """
         length = len(data)
         if length > I2C_SMBUS_BLOCK_MAX:
@@ -615,12 +663,14 @@ class SMBus(object):
         :type i2c_addr: int
         :param register: Start register
         :type register: int
-        :param length: Desired block length
+        :param length: Desired block length (at most 32)
         :type length: int
         :param force: Use slave address even when driver is already using it.
-        :type force: bool
+            If None, ``self.force`` (set by the constructor) is used.
+        :type force: bool or None
         :return: List of bytes
         :rtype: list
+        :raises ValueError: if ``length`` exceeds ``I2C_SMBUS_BLOCK_MAX`` (32) bytes
         """
         if length > I2C_SMBUS_BLOCK_MAX:
             raise ValueError("Desired block length over %d bytes" % I2C_SMBUS_BLOCK_MAX)
@@ -640,11 +690,13 @@ class SMBus(object):
         :type i2c_addr: int
         :param register: Start register
         :type register: int
-        :param data: List of bytes
+        :param data: List of bytes (at most 32)
         :type data: list
         :param force: Use slave address even when driver is already using it.
-        :type force: bool
+            If None, ``self.force`` (set by the constructor) is used.
+        :type force: bool or None
         :rtype: None
+        :raises ValueError: if ``data`` is longer than ``I2C_SMBUS_BLOCK_MAX`` (32) bytes
         """
         length = len(data)
         if length > I2C_SMBUS_BLOCK_MAX:
